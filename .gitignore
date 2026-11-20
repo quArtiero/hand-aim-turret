@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# MediaPipe model (download it, see README)
+*.task
+
+# Personal notes
+CLAUDE.md
+
+# macOS
+.DS_Store
