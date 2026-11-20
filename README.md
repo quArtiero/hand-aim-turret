@@ -1,44 +1,49 @@
 # hand-aim-turret
 
-> 🚧 **Ongoing project.** For now this repo only has the computer-vision code. It will be updated as the project moves forward.
+🚧 **Work in progress.** Right now this repo only has the computer-vision part. Pedro will update it as we go.
 
-EN1 Final Project (Tufts). The idea is to aim a turret with your hand through a webcam: move your hand to aim, close your fist to shoot.
+## Where we are
 
-## What works so far
+The webcam side works: you move your hand to aim, and closing your fist fires one shot.
 
-- Live webcam feed, mirrored (OpenCV).
-- Hand tracking with the 21 landmarks drawn on screen (MediaPipe Hand Landmarker, Tasks API).
-- **Aim:** the base of the middle finger (landmark 9) is mapped to horizontal and vertical angles using the camera's field of view, then smoothed with an exponential moving average to remove jitter.
-- **Shoot:** the hand counts as closed when all 4 fingers (thumb excluded) are bent. One shot fires only on the open → closed transition, not on every frame.
+- **Aim** follows the base of the middle finger and is turned into angles in degrees, smoothed so it doesn't jitter.
+- **Shoot** happens when all 4 fingers (not the thumb) are bent. Holding the fist doesn't keep shooting; you have to open and close again. Taking your hand out of the frame also resets it.
 
-Each frame, `main.py` produces:
+## What the code gives us for the hardware
 
-| Variable | Meaning |
-|---|---|
-| `theta_x_smoothed` | horizontal angle in degrees (positive = right) |
-| `theta_y_smoothed` | vertical angle in degrees (positive = up) |
-| `shoot` | `True` only on the frame the shot happens |
+`main.py` updates these every frame (about 30 times per second) while a hand is on camera:
 
-## Next steps
+| Variable | What it is | Range we measured |
+|---|---|---|
+| `theta_x_smoothed` | left/right angle in degrees, positive = right | about −30° to +30° |
+| `theta_y_smoothed` | up/down angle in degrees, positive = up | about −20° to +20° |
+| `shoot` | `True` only on the single frame of the shot | `True` / `False` |
 
-- Connect the aim and the shot to the hardware (most likely a LEGO SPIKE Prime hub, possibly servos).
-- Build the physical setup.
+The ranges don't reach the full camera field of view (±36° and ±22°) because the hand leaves the image before the tracked point reaches the edge. We can scale them up later if the turret needs more travel.
 
-## How to run
+## What we still need to decide
+
+- **Hardware:** LEGO SPIKE Prime hub (most likely) or servos.
+- **Communication:** how the laptop sends the angles and the shot to the hardware.
+- **Mapping:** how the angles turn into motor movement (limits, direction, calibration).
+- **The shot:** what it actually triggers.
+- **The physical build.**
+
+## How to run it on your laptop
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# download the hand landmark model into this folder
+# download the hand model into this folder
 curl -o hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
 
 python3 main.py
 ```
 
-Press `q` in the video window to quit.
+Press `q` in the video window to quit. On a Mac, allow camera access for the terminal if it asks.
 
-`FOV` in `main.py` is the horizontal field of view of the camera (72° for a MacBook camera). Change it if you use a different webcam.
+If you're not using a MacBook camera, change `FOV` in `main.py` (it's the camera's horizontal field of view; 72° for the MacBook).
 
-`hand_landmarks.svg` shows the number of each hand landmark.
+`hand_landmarks.svg` shows the number of each point on the hand.
