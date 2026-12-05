@@ -1,6 +1,14 @@
 import cv2 as cv
 
 
+class Tutorial:
+    def __init__(self):
+        self.stage = 0
+        self.moved_right = False
+        self.moved_left = False
+        self.time_see_hand = None
+
+
 def draw_rectangle(img, color, thickness):
     """
     Draws a rectangle on the given image.

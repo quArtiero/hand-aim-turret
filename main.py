@@ -3,7 +3,7 @@ import mediapipe as mp
 import time
 import math
 from hand_tracking import calculate_distance
-from tutorial import draw_rectangle
+from tutorial import draw_rectangle, Tutorial
 
 # +++OPENCV+++
 video = cv.VideoCapture(0)
@@ -53,12 +53,8 @@ hand_landmarker = mp.tasks.vision.HandLandmarker.create_from_options(
 # this is the state variable, it has standard and tutorial
 gamemode = "standard"
 
-# temporary
-time_see_hand = None
-tutorial_stage = 0
-
-moved_right = False
-moved_left = False
+# tutorial class (see tutorial.py)
+kids_tutorial = Tutorial()
 
 
 while video_opened:
@@ -83,14 +79,14 @@ while video_opened:
         break
     elif stop == ord("t") and gamemode != "tutorial":
         gamemode = "tutorial"
-        tutorial_stage = 1
+        kids_tutorial.stage = 1
         print("Tutorial started")
     elif stop == ord("t") and gamemode == "tutorial":
         gamemode = "standard"
-        time_see_hand = None
-        tutorial_stage = 0
-        moved_right = False
-        moved_left = False
+        kids_tutorial.time_see_hand = None
+        kids_tutorial.stage = 0
+        kids_tutorial.moved_right = False
+        kids_tutorial.moved_left = False
         print("Tutorial ended")
 
     frame = cv.flip(frame, 1)  # Flips the frame horizontally (mirror effect)
@@ -109,16 +105,16 @@ while video_opened:
     if detected_hand.hand_landmarks:  # checks if the model detected a hand in the frame
         height, width, _ = frame.shape  # gets the height and width of the frame
         if gamemode == "tutorial":
-            if time_see_hand is None:
-                time_see_hand = (
+            if kids_tutorial.time_see_hand is None:
+                kids_tutorial.time_see_hand = (
                     time.time()
                 )  # sets the time when the hand was first detected
             if (
-                time.time() - time_see_hand > 1.5
+                time.time() - kids_tutorial.time_see_hand > 1.5
             ):  # if the hand has been detected for more than 1.5 seconds, we can start the tutorial
-                if tutorial_stage == 1:
+                if kids_tutorial.stage == 1:
                     print("Stage 1: OK")
-                    tutorial_stage = 2
+                    kids_tutorial.stage = 2
 
         for point in detected_hand.hand_landmarks[
             0
@@ -157,18 +153,18 @@ while video_opened:
         theta_x_smoothed = alpha * theta_x + (1 - alpha) * theta_x_smoothed
         theta_y_smoothed = alpha * theta_y + (1 - alpha) * theta_y_smoothed
 
-        if gamemode == "tutorial" and tutorial_stage == 2:
+        if gamemode == "tutorial" and kids_tutorial.stage == 2:
             """
             This is the tutorial stage 2, where the user needs to move the hand left and right, we check if the user moved the hand left and right by checking if the smoothed angle is greater than 15 degrees or less than -15 degrees, if both conditions are met we can move to the next stage
             """
 
             if theta_x_smoothed > 15:  # if moved angle is more than 15 degrees
-                moved_right = True
+                kids_tutorial.moved_right = True
             if theta_x_smoothed < -15:
-                moved_left = True
-            if moved_right and moved_left:
+                kids_tutorial.moved_left = True
+            if kids_tutorial.moved_right and kids_tutorial.moved_left:
                 print("Stage 2: OK")
-                tutorial_stage = 3
+                kids_tutorial.stage = 3
 
         # now for the shooting part, this happen when the hand is closed, therefore when the tip of the finger, is below the middle of the finger
         # anoter way of saying that is when the distance from the tip of the finger to the wrist it smaller than the distance from the middle of the finger to the wrist
@@ -198,22 +194,23 @@ while video_opened:
         ):  # if u have open hand and u shot, u can shoot again
             was_closed = False
 
-        if shoot:
-            print(shoot)
+        fire = shoot and gamemode == "standard"  # only shoot if in standard mode
+        if fire:
+            print(fire)
 
-        if gamemode == "tutorial" and tutorial_stage == 3:
+        if gamemode == "tutorial" and kids_tutorial.stage == 3:
             if shoot:
                 print("Stage 3: OK")
                 gamemode = "standard"
-                time_see_hand = None
-                tutorial_stage = 0
-                moved_right = False
-                moved_left = False
+                kids_tutorial.time_see_hand = None
+                kids_tutorial.stage = 0
+                kids_tutorial.moved_right = False
+                kids_tutorial.moved_left = False
                 print("Tutorial ended")
 
     else:  # thsi is for the big uif statement, if u take ur hand out of frame while closed it still counts as a reload
         was_closed = False
-        time_see_hand = None
+        kids_tutorial.time_see_hand = None
 
     if gamemode == "tutorial":
         draw_rectangle(frame, (255, 0, 0), 5)
