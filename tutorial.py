@@ -4,10 +4,17 @@ import time
 AIM_LIMIT = 15  # degrees, this is the limit of how much the user needs to move the hand to complete the stage 2 of tutorials
 HAND_TIMER = 1.5
 
+# Constants for the progress bar
 BAR_LEFT = 1 / 6
 BAR_RIGHT = 5 / 6
 BAR_TOP = 11 / 14
 BAR_BOTTOM = 6 / 7
+
+# Constants for the arrows
+RIGHT_START = 2 / 3
+RIGHT_END = 4 / 5
+LEFT_START = 1 / 3
+LEFT_END = 1 / 5
 
 
 class Tutorial:
@@ -24,6 +31,7 @@ class Tutorial:
         self.moved_left = False
         self.time_see_hand = None
         self.progress = 0
+        self.current_angle_x = 0
 
     def stage_1(self, hand_shown):
         if hand_shown:
@@ -42,6 +50,7 @@ class Tutorial:
             self.time_see_hand = None
 
     def stage_2(self, angle_x):
+        self.current_angle_x = angle_x  # store the current angle for drawing purposes
         if self.stage == 2:
             if angle_x > AIM_LIMIT:
                 self.moved_right = True
@@ -97,19 +106,62 @@ class Tutorial:
         elif self.stage == 2:
             cv.arrowedLine(
                 img,
-                (2 * width // 3, height // 2),
-                (4 * width // 5, height // 2),
-                (0, 255, 0),
-                5,
+                (int(width * RIGHT_START), int(height / 2)),
+                (int(width * RIGHT_END), int(height / 2)),
+                (0, 0, 0),
+                15,
             )
             cv.arrowedLine(
                 img,
-                (width // 3, height // 2),
-                (width // 5, height // 2),
-                (0, 255, 0),
-                5,
+                (int(width * LEFT_START), int(height / 2)),
+                (int(width * LEFT_END), int(height / 2)),
+                (0, 0, 0),
+                15,
             )
 
+            if self.current_angle_x > 0:
+                progress_right = min(
+                    self.current_angle_x / AIM_LIMIT, 1
+                )  # ensures that the progress does not exceed 1
+            else:
+                progress_right = 0
+
+            if self.current_angle_x < 0:
+                progress_left = min(
+                    -self.current_angle_x / AIM_LIMIT, 1
+                )  # ensures that the progress does not exceed 1
+            else:
+                progress_left = 0
+
+            if self.moved_right:
+                progress_right = 1
+            if self.moved_left:
+                progress_left = 1
+
+            cv.arrowedLine(
+                img,
+                (int(width * RIGHT_START), int(height / 2)),
+                (
+                    int(
+                        width
+                        * (RIGHT_START + (RIGHT_END - RIGHT_START) * progress_right)
+                    ),
+                    int(height / 2),
+                ),
+                (0, 255, 0),
+                15,
+            )
+
+            cv.arrowedLine(
+                img,
+                (int(width * LEFT_START), int(height / 2)),
+                (
+                    int(width * (LEFT_START + (LEFT_END - LEFT_START) * progress_left)),
+                    int(height / 2),
+                ),
+                (0, 255, 0),
+                15,
+            )
         elif self.stage == 3:
             cv.circle(img, (width // 2, height // 2), height // 4, (0, 0, 0), 5)
 
