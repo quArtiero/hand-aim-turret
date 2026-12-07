@@ -21,8 +21,10 @@ IMAGE_WIDTH = 500
 IMAGE_HEIGHT = 500
 
 # HAND offset
-HAND_OFFSET_X = 16 / 640 * IMAGE_WIDTH
-HAND_OFFSET_Y = 12 / 640 * IMAGE_HEIGHT
+OPEN_HAND_OFFSET_X = 16 / 640 * IMAGE_WIDTH
+OPEN_HAND_OFFSET_Y = 12 / 640 * IMAGE_HEIGHT
+
+ANIMATION_INTERVAL = 0.8  # seconds, this is the interval of how much time the hand image will be shown in the tutorial, it will be used to animate the hand image in stage 3
 
 
 class Tutorial:
@@ -89,38 +91,9 @@ class Tutorial:
 
         draw_rectangle(img, (255, 0, 0), 5)
         if self.stage == 1:
-            # Icon position
-            icon_x = width // 2
-            icon_y = int(1 / 4 * height)
-
-            # white circle behind hand image
-            cv.circle(
-                img,
-                (icon_x, icon_y),
-                2 * IMAGE_WIDTH // 5,
-                (255, 255, 255),
-                -1,
+            self.draw_icon(
+                img, self.open_hand_img, OPEN_HAND_OFFSET_X, OPEN_HAND_OFFSET_Y
             )
-
-            # positions for the images to be in center of screen
-            x_beginning = int((icon_x - IMAGE_WIDTH // 2) - HAND_OFFSET_X)
-            x_end = x_beginning + IMAGE_WIDTH
-            y_beginning = int((icon_y - IMAGE_HEIGHT // 2) - HAND_OFFSET_Y)
-            y_end = y_beginning + IMAGE_HEIGHT
-
-            alpha = (
-                self.open_hand_img[:, :, 3:4] / 255.0
-            )  # calculates the alpha channel of the open hand image, which is used for blending the hand image with the background
-            background = img[
-                y_beginning:y_end, x_beginning:x_end
-            ]  # gets the background of the frame where the hand image will be placed
-            hand_colors = self.open_hand_img[
-                :, :, :3:4
-            ]  # gets the color channels of the open hand image, which will be blended with the background
-
-            img[y_beginning:y_end, x_beginning:x_end] = (
-                alpha * hand_colors + (1 - alpha) * background
-            )  # blends the open hand image with the background using the alpha channel, and places the result back into the original frame
 
             if self.time_see_hand is not None:
                 self.progress = (
@@ -210,7 +183,47 @@ class Tutorial:
                 15,
             )
         elif self.stage == 3:
-            cv.circle(img, (width // 2, height // 4), height // 4, (0, 0, 0), 5)
+            if int(time.time() / ANIMATION_INTERVAL) % 2 == 0:
+                self.draw_icon(
+                    img, self.open_hand_img, OPEN_HAND_OFFSET_X, OPEN_HAND_OFFSET_Y
+                )
+            else:
+                self.draw_icon(img, self.closed_hand_img, 0, 0)
+
+    def draw_icon(self, img, hand_img, offset_x, offset_y):
+        # Icon position
+        height, width, _ = img.shape
+        icon_x = width // 2
+        icon_y = int(1 / 4 * height)
+
+        # white circle behind hand image
+        cv.circle(
+            img,
+            (icon_x, icon_y),
+            2 * IMAGE_WIDTH // 5,
+            (255, 255, 255),
+            -1,
+        )
+
+        # positions for the images to be in center of screen
+        x_beginning = int((icon_x - IMAGE_WIDTH // 2) - offset_x)
+        x_end = x_beginning + IMAGE_WIDTH
+        y_beginning = int((icon_y - IMAGE_HEIGHT // 2) - offset_y)
+        y_end = y_beginning + IMAGE_HEIGHT
+
+        alpha = (
+            hand_img[:, :, 3:4] / 255.0
+        )  # calculates the alpha channel of the  hand image, which is used for blending the hand image with the background
+        background = img[
+            y_beginning:y_end, x_beginning:x_end
+        ]  # gets the background of the frame where the hand image will be placed
+        hand_colors = hand_img[
+            :, :, :3
+        ]  # gets the color channels of the  hand image, which will be blended with the background
+
+        img[y_beginning:y_end, x_beginning:x_end] = (
+            alpha * hand_colors + (1 - alpha) * background
+        )  # blends the  hand image with the background using the alpha channel, and places the result back into the original frame
 
 
 def draw_rectangle(img, color, thickness):
