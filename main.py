@@ -3,7 +3,7 @@ import mediapipe as mp
 import time
 import math
 from hand_tracking import calculate_distance
-from tutorial import draw_rectangle, Tutorial
+from tutorial import Tutorial
 
 # +++OPENCV+++
 video = cv.VideoCapture(0)
@@ -191,5 +191,5 @@ while video_opened:
         was_closed = False
 
     if gamemode == "tutorial":
-        draw_rectangle(frame, (255, 0, 0), 5)
+        kids_tutorial.draw(frame)
     cv.imshow("video frame", frame)  # shows the video regular frame in a window
