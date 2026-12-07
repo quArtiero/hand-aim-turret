@@ -56,6 +56,26 @@ gamemode = "standard"
 # tutorial class (see tutorial.py)
 kids_tutorial = Tutorial()
 
+# spike prime
+import serial
+
+base_ser = "/dev/tty.usbmodem2042318942521"
+REDUCTION = 4  # Base gear ratio basically
+
+base_hub = serial.Serial(
+    base_ser, 115200
+)  # open serial port that the hub is connected to this one is the base
+time.sleep(2)
+base_hub.write(b"\x03")  # send Ctrl-C to stop any running program on the hub
+base_hub.write(b"from hub import port\r")
+base_hub.write(b"import motor\r")
+base_hub.write(
+    b"motor.reset_relative_position(port.B, 0); motor.reset_relative_position(port.D, 0)\r"
+)
+print("Spike prime connected")
+
+last_order = 0
+MIN_STEP = 4  # minimum degreees change to move motors, this avoid overloading them
 
 while video_opened:
     elapsed_time = (
@@ -144,6 +164,14 @@ while video_opened:
         # a low pass filter is a filter that alows low frequency signal to pass and blocks high frequency signal, in our case the low frequency signal is the movement of the hand
         theta_x_smoothed = ALPHA * theta_x + (1 - ALPHA) * theta_x_smoothed
         theta_y_smoothed = ALPHA * theta_y + (1 - ALPHA) * theta_y_smoothed
+
+        target = -int(REDUCTION * (theta_x_smoothed))
+        if abs(target - last_order) >= MIN_STEP:
+            base_hub.write(
+                f"motor.run_to_relative_position(port.B, {target}, 500);motor.run_to_relative_position(port.D, {target}, 500)\r".encode()
+            )
+            base_hub.reset_input_buffer()  # clear the buffer to avoid overflow, this is important because if the buffer is full the hub will stop responding and the motors will stop moving
+            last_order = target
 
         if gamemode == "tutorial":
             kids_tutorial.stage_2(
