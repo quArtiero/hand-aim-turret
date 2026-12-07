@@ -27,7 +27,7 @@ FOV_vertical = 2 * math.degrees(math.atan(tan_vertical))
 # dont worry about this, this makes sense in line 94-95 we need an initial value to iterate from
 theta_x_smoothed = 0
 theta_y_smoothed = 0
-alpha = 0.35  # alpha is how much we want to reduce noise, the smaller alpha the smoother it is but too much makes it so the movememnt is super delayed too big = no change
+ALPHA = 0.35  # alpha is how much we want to reduce noise, the smaller alpha the smoother it is but too much makes it so the movememnt is super delayed too big = no change
 
 # +++++FINGERPAIRS+++++
 # this is the points in the hand detection we use to determine if the hand is closed or not
@@ -142,8 +142,8 @@ while video_opened:
 
         # now, we need to reduce noise, the hand even when stopped is kindof moving so we need to use a filter that, in thsi case use a low pass filter
         # a low pass filter is a filter that alows low frequency signal to pass and blocks high frequency signal, in our case the low frequency signal is the movement of the hand
-        theta_x_smoothed = alpha * theta_x + (1 - alpha) * theta_x_smoothed
-        theta_y_smoothed = alpha * theta_y + (1 - alpha) * theta_y_smoothed
+        theta_x_smoothed = ALPHA * theta_x + (1 - ALPHA) * theta_x_smoothed
+        theta_y_smoothed = ALPHA * theta_y + (1 - ALPHA) * theta_y_smoothed
 
         if gamemode == "tutorial":
             kids_tutorial.stage_2(

@@ -16,10 +16,26 @@ RIGHT_END = 4 / 5
 LEFT_START = 1 / 3
 LEFT_END = 1 / 5
 
+# HAND size
+IMAGE_WIDTH = 500
+IMAGE_HEIGHT = 500
+
+# HAND offset
+HAND_OFFSET_X = 16 / 640 * IMAGE_WIDTH
+HAND_OFFSET_Y = 12 / 640 * IMAGE_HEIGHT
+
 
 class Tutorial:
     def __init__(self):
         self.reset()
+
+        self.open_hand_img = cv.imread("assets/open_hand.png", cv.IMREAD_UNCHANGED)
+        self.open_hand_img = cv.resize(self.open_hand_img, (IMAGE_WIDTH, IMAGE_HEIGHT))
+
+        self.closed_hand_img = cv.imread("assets/closed_hand.png", cv.IMREAD_UNCHANGED)
+        self.closed_hand_img = cv.resize(
+            self.closed_hand_img, (IMAGE_WIDTH, IMAGE_HEIGHT)
+        )
 
     def start(self):
         self.reset()
@@ -73,7 +89,38 @@ class Tutorial:
 
         draw_rectangle(img, (255, 0, 0), 5)
         if self.stage == 1:
-            cv.circle(img, (width // 2, height // 2), height // 4, (0, 255, 0), 5)
+            # Icon position
+            icon_x = width // 2
+            icon_y = int(1 / 4 * height)
+
+            # white circle behind hand image
+            cv.circle(
+                img,
+                (icon_x, icon_y),
+                2 * IMAGE_WIDTH // 5,
+                (255, 255, 255),
+                -1,
+            )
+
+            # positions for the images to be in center of screen
+            x_beginning = int((icon_x - IMAGE_WIDTH // 2) - HAND_OFFSET_X)
+            x_end = x_beginning + IMAGE_WIDTH
+            y_beginning = int((icon_y - IMAGE_HEIGHT // 2) - HAND_OFFSET_Y)
+            y_end = y_beginning + IMAGE_HEIGHT
+
+            alpha = (
+                self.open_hand_img[:, :, 3:4] / 255.0
+            )  # calculates the alpha channel of the open hand image, which is used for blending the hand image with the background
+            background = img[
+                y_beginning:y_end, x_beginning:x_end
+            ]  # gets the background of the frame where the hand image will be placed
+            hand_colors = self.open_hand_img[
+                :, :, :3:4
+            ]  # gets the color channels of the open hand image, which will be blended with the background
+
+            img[y_beginning:y_end, x_beginning:x_end] = (
+                alpha * hand_colors + (1 - alpha) * background
+            )  # blends the open hand image with the background using the alpha channel, and places the result back into the original frame
 
             if self.time_see_hand is not None:
                 self.progress = (
@@ -163,7 +210,7 @@ class Tutorial:
                 15,
             )
         elif self.stage == 3:
-            cv.circle(img, (width // 2, height // 2), height // 4, (0, 0, 0), 5)
+            cv.circle(img, (width // 2, height // 4), height // 4, (0, 0, 0), 5)
 
 
 def draw_rectangle(img, color, thickness):
