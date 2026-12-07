@@ -59,6 +59,7 @@ kids_tutorial = Tutorial()
 # spike prime
 import serial
 
+# base stuff
 base_ser = "/dev/tty.usbmodem2042318942521"
 REDUCTION = 4  # Base gear ratio basically
 
@@ -72,10 +73,26 @@ base_hub.write(b"import motor\r")
 base_hub.write(
     b"motor.reset_relative_position(port.B, 0); motor.reset_relative_position(port.D, 0)\r"
 )
-print("Spike prime connected")
+print("Base connected")
 
 last_order = 0
-MIN_STEP = 4  # minimum degreees change to move motors, this avoid overloading them
+MIN_STEP = 0  # minimum degreees change to move motors, this avoid overloading them
+# it lowkey works fine with 0 but I might find better humbers with different builds
+
+# shooting part
+shoot_ser = "/dev/tty.usbmodem3387346E31321"
+shoot_hub = serial.Serial(shoot_ser, 115200)  # opens serial port for shooting hub
+time.sleep(2)
+
+shoot_hub.write(b"\x03")
+time.sleep(0.5)
+shoot_hub.write(b"from hub import port\r")
+shoot_hub.write(b"import time\r")
+shoot_hub.write(b"import motor\r")
+shoot_hub.write(b"import motor_pair\r")
+shoot_hub.write(b"motor_pair.pair(motor_pair.PAIR_1, port.B, port.D)\r")
+print("Turret connected")
+
 
 while video_opened:
     elapsed_time = (
@@ -96,6 +113,12 @@ while video_opened:
         video.release()  # Frees the camera for other programs to use
         cv.destroyAllWindows()  # Closes the window
         hand_landmarker.close()  # Closes the hand landmarker model, this is important to free the memory used by the model
+        base_hub.write(
+            b"motor.run_to_relative_position(port.B, 0, 500);motor.run_to_relative_position(port.D,0,500)\r"
+        )
+        time.sleep(1)
+        base_hub.close()
+        shoot_hub.close()
         break
     elif stop == ord("t") and gamemode != "tutorial":
         gamemode = "tutorial"
@@ -194,7 +217,12 @@ while video_opened:
             if distance_tip_wrist < distance_middle_wrist:
                 fingers_closed += 1
 
-        if fingers_closed == 4:  # only shoot if all fingers closed
+        hand_inside = True
+        for point in detected_hand.hand_landmarks[0]:
+            if point.x < 0 or point.x > 1 or point.y < 0 or point.y > 1:
+                hand_inside = False
+
+        if fingers_closed == 4 and hand_inside:  # only shoot if all fingers closed
             hand_closed = True
 
         if hand_closed and not was_closed:  # if u had an open hand and closed, shoot
@@ -209,6 +237,9 @@ while video_opened:
         fire = shoot and gamemode == "standard"  # only shoot if in standard mode
         if fire:
             print(fire)
+            shoot_hub.write(
+                b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 360, 1050)\r"
+            )
 
         if gamemode == "tutorial":
             if kids_tutorial.stage_3(shoot):
