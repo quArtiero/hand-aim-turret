@@ -59,40 +59,45 @@ kids_tutorial = Tutorial()
 # spike prime
 import serial
 
-# base stuff
-base_ser = "/dev/tty.usbmodem2042318942521"
-REDUCTION = 4  # Base gear ratio basically
-
-base_hub = serial.Serial(
-    base_ser, 115200
-)  # open serial port that the hub is connected to this one is the base
-time.sleep(2)
-base_hub.write(b"\x03")  # send Ctrl-C to stop any running program on the hub
-base_hub.write(b"from hub import port\r")
-base_hub.write(b"import motor\r")
-base_hub.write(
-    b"motor.reset_relative_position(port.B, 0); motor.reset_relative_position(port.D, 0)\r"
-)
-print("Base connected")
-
+USE_HUBS = False  # change this to True if connected to spike prime hubs
 last_order = 0
 MIN_STEP = 0  # minimum degreees change to move motors, this avoid overloading them
 # it lowkey works fine with 0 but I might find better humbers with different builds
+REDUCTION = 4  # Base gear ratio basically
 
-# shooting part
-shoot_ser = "/dev/tty.usbmodem3387346E31321"
-shoot_hub = serial.Serial(shoot_ser, 115200)  # opens serial port for shooting hub
-time.sleep(2)
 
-shoot_hub.write(b"\x03")
-time.sleep(0.5)
-shoot_hub.write(b"from hub import port\r")
-shoot_hub.write(b"import time\r")
-shoot_hub.write(b"import motor\r")
-shoot_hub.write(b"import motor_pair\r")
-shoot_hub.write(b"motor_pair.pair(motor_pair.PAIR_1, port.B, port.D)\r")
-print("Turret connected")
+# base stuff
+if USE_HUBS:
+    base_ser = "/dev/tty.usbmodem2042318942521"
+    base_hub = serial.Serial(
+        base_ser, 115200
+    )  # open serial port that the hub is connected to this one is the base
+    time.sleep(2)
+    base_hub.write(b"\x03")  # send Ctrl-C to stop any running program on the hub
+    base_hub.write(b"from hub import port\r")
+    base_hub.write(b"import motor\r")
+    base_hub.write(
+        b"motor.reset_relative_position(port.B, 0); motor.reset_relative_position(port.D, 0)\r"
+    )
+    print("Base connected")
 
+    # shooting part
+    shoot_ser = "/dev/tty.usbmodem3387346E31321"
+    shoot_hub = serial.Serial(shoot_ser, 115200)  # opens serial port for shooting hub
+    time.sleep(2)
+
+    shoot_hub.write(b"\x03")
+    time.sleep(0.5)
+    shoot_hub.write(b"from hub import port\r")
+    shoot_hub.write(b"import time\r")
+    shoot_hub.write(b"import motor\r")
+    shoot_hub.write(b"import motor_pair\r")
+    shoot_hub.write(b"motor_pair.pair(motor_pair.PAIR_1, port.B, port.D)\r")
+    print("Turret connected")
+
+# reload functionality so we dont overfeed the hub (needs to be over 2s)
+RELOAD_TIME = 4
+last_shot = time.time()
 
 while video_opened:
     elapsed_time = (
@@ -113,12 +118,13 @@ while video_opened:
         video.release()  # Frees the camera for other programs to use
         cv.destroyAllWindows()  # Closes the window
         hand_landmarker.close()  # Closes the hand landmarker model, this is important to free the memory used by the model
-        base_hub.write(
-            b"motor.run_to_relative_position(port.B, 0, 500);motor.run_to_relative_position(port.D,0,500)\r"
-        )
-        time.sleep(1)
-        base_hub.close()
-        shoot_hub.close()
+        if USE_HUBS:
+            base_hub.write(
+                b"motor.run_to_relative_position(port.B, 0, 500);motor.run_to_relative_position(port.D,0,500)\r"
+            )
+            time.sleep(1)
+            base_hub.close()
+            shoot_hub.close()
         break
     elif stop == ord("t") and gamemode != "tutorial":
         gamemode = "tutorial"
@@ -190,10 +196,11 @@ while video_opened:
 
         target = -int(REDUCTION * (theta_x_smoothed))
         if abs(target - last_order) >= MIN_STEP:
-            base_hub.write(
-                f"motor.run_to_relative_position(port.B, {target}, 500);motor.run_to_relative_position(port.D, {target}, 500)\r".encode()
-            )
-            base_hub.reset_input_buffer()  # clear the buffer to avoid overflow, this is important because if the buffer is full the hub will stop responding and the motors will stop moving
+            if USE_HUBS:
+                base_hub.write(
+                    f"motor.run_to_relative_position(port.B, {target}, 500);motor.run_to_relative_position(port.D, {target}, 500)\r".encode()
+                )
+                base_hub.reset_input_buffer()  # clear the buffer to avoid overflow, this is important because if the buffer is full the hub will stop responding and the motors will stop moving
             last_order = target
 
         if gamemode == "tutorial":
@@ -234,13 +241,17 @@ while video_opened:
         ):  # if u have open hand and u shot, u can shoot again
             was_closed = False
 
-        fire = shoot and gamemode == "standard"  # only shoot if in standard mode
+        fire = (
+            shoot and gamemode == "standard" and time.time() - last_shot > RELOAD_TIME
+        )  # only shoot if in standard mode and reloaded
         if fire:
             print(fire)
-            shoot_hub.write(
-                b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 360, 1050);time.sleep_ms(1000);motor_pair.stop(motor_pair.PAIR_1) \r"
-            )
-            shoot_hub.reset_input_buffer()
+            if USE_HUBS:
+                shoot_hub.write(
+                    b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 360, 1050);time.sleep_ms(1000);motor_pair.stop(motor_pair.PAIR_1) \r"
+                )
+                shoot_hub.reset_input_buffer()
+            last_shot = time.time()
 
         if gamemode == "tutorial":
             if kids_tutorial.stage_3(shoot):
