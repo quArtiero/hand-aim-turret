@@ -59,7 +59,7 @@ kids_tutorial = Tutorial()
 # spike prime
 import serial
 
-USE_HUBS = False  # change this to True if connected to spike prime hubs
+USE_HUBS = True  # change this to True if connected to spike prime hubs
 last_order = 0
 MIN_STEP = 0  # minimum degreees change to move motors, this avoid overloading them
 # it lowkey works fine with 0 but I might find better humbers with different builds
@@ -248,7 +248,7 @@ while video_opened:
             print(fire)
             if USE_HUBS:
                 shoot_hub.write(
-                    b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 360, 1050);time.sleep_ms(1000);motor_pair.stop(motor_pair.PAIR_1) \r"
+                    b"motor_pair.move_tank(motor_pair.PAIR_1, 1050, 1050); time.sleep_ms(1000); motor.run_for_degrees(port.F, 180, 1050);time.sleep_ms(600);motor.run_for_degrees(port.F, -180, 1050);time.sleep_ms(1000);motor_pair.stop(motor_pair.PAIR_1) \r"
                 )
                 shoot_hub.reset_input_buffer()
             last_shot = time.time()
